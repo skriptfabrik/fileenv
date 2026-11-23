@@ -1,0 +1,40 @@
+version: 2
+
+archives:
+  - files:
+      - none*
+    formats:
+      - tar.gz
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}"
+
+builds:
+  - id: fileenv
+    binary: fileenv
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    goarch:
+      - amd64
+      - arm
+      - arm64
+    goarm:
+      - "7"
+    goos:
+      - darwin
+      - linux
+    ignore:
+      - goarch: arm
+        goos: darwin
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+changelog:
+  use: github-native
+
+release:
+  mode: keep-existing
+  prerelease: auto
+
+checksum:
+  name_template: checksums.txt
