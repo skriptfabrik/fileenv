@@ -27,6 +27,14 @@
         "//\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*\"version\":\\s*\"(?<currentValue>[^\"]+)\""
       ],
       "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Tool versions in GitHub workflows annotated with renovate comments",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*version:\\s*[\"']?(?<currentValue>[^\"'\\s]+)[\"']?"
+      ]
     }
   ],
   "hostRules": [
@@ -64,6 +72,14 @@
     {
       "description": "GitHub Actions are updated on Sundays",
       "matchManagers": ["github-actions"],
+      "addLabels": ["github_actions"],
+      "schedule": ["* * * * 0"]
+    },
+    {
+      "description": "Tool versions in GitHub workflows are updated on Sundays, final releases only",
+      "matchManagers": ["custom.regex"],
+      "matchFileNames": [".github/workflows/**"],
+      "allowedVersions": "/^v?\\d+\\.\\d+\\.\\d+$/",
       "addLabels": ["github_actions"],
       "schedule": ["* * * * 0"]
     },

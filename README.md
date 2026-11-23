@@ -93,7 +93,6 @@ prebuilt binaries for the most common platforms, plus a `checksums.txt`:
 | Linux   | armv7              | `fileenv_<version>_linux_armv7.tar.gz`  |
 | macOS   | amd64              | `fileenv_<version>_darwin_amd64.tar.gz` |
 | macOS   | arm64 (Apple Sil.) | `fileenv_<version>_darwin_arm64.tar.gz` |
-| Windows | amd64              | `fileenv_<version>_windows_amd64.zip`   |
 
 ```sh
 curl -LO https://github.com/skriptfabrik/fileenv/releases/latest/download/fileenv_<version>_linux_amd64.tar.gz
@@ -244,9 +243,10 @@ docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 -t fileenv:d
 ├── main.go                      # the entire implementation
 ├── go.mod
 ├── Dockerfile                   # multi-arch, distroless runtime
+├── .goreleaser.yml              # GoReleaser config (binaries, archives, checksums)
 └── .github/workflows/
-    ├── ci.yml                   # build & vet on push/PR
-    └── release.yml              # binaries + Docker images on GitHub Release
+    ├── ci.yml                   # checks, build, Docker build & GoReleaser snapshot on push/PR
+    └── release.yml              # GoReleaser + Docker images on GitHub Release
 ```
 
 ## Releasing
@@ -257,13 +257,21 @@ GitHub Release with a semantic-versioning tag (`vX.Y.Z`, e.g. `v1.2.0`):
 1. Create and publish a release for tag `v1.2.0` on GitHub (this can be a new
    tag or an existing one).
 2. `.github/workflows/release.yml` then, in parallel:
-   - builds static binaries for Linux (amd64, arm64, armv7), macOS (amd64,
-     arm64) and Windows (amd64), packages them as `.tar.gz`/`.zip`, generates
+   - runs [GoReleaser](https://goreleaser.com/) (configured in
+     `.goreleaser.yml`), which builds static binaries for Linux (amd64, arm64,
+     armv7) and macOS (amd64, arm64), packages them as `.tar.gz`, generates
      `checksums.txt`, and uploads everything to the release, and
    - builds a multi-arch (`linux/amd64`, `linux/arm64`, `linux/arm/v7`)
      Docker image and pushes it to both `ghcr.io/skriptfabrik/fileenv` and
      `skriptfabrik/fileenv` on Docker Hub, tagged `1.2.0`, `1.2`, `1`, and
      `latest`.
+
+ To catch configuration errors before a release, CI runs `goreleaser check` and `goreleaser release --snapshot --clean` on pushes to `main` and on pull requests.
+
+```sh
+goreleaser check
+goreleaser release --snapshot --clean
+```
 
 Required repository secrets for the Docker Hub push (GHCR authenticates with
 the built-in `GITHUB_TOKEN`, no extra secret needed):
