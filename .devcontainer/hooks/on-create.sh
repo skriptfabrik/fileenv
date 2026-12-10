@@ -3,7 +3,7 @@
 set -e
 
 # Change ownership of the volume mounts to the current user
-sudo chown $(id -u):$(id -g) \
+sudo chown "$(id -u):$(id -g)" \
 	~/.cache ~/.cache/mise \
 	~/.claude \
 	~/.config ~/.config/gh \
