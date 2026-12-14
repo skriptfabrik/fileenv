@@ -362,9 +362,9 @@ docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 -t fileenv:d
 ## Releasing
 
 Releases are fully automated via GitHub Actions and triggered by publishing a
-GitHub Release with a semantic-versioning tag (`vX.Y.Z`, e.g. `v1.2.0`):
+GitHub Release with a semantic-versioning tag (`vX.Y.Z`, e.g. `v2.0.0`):
 
-1. Create and publish a release for tag `v1.2.0` on GitHub (this can be a new
+1. Create and publish a release for tag `v2.0.0` on GitHub (this can be a new
    tag or an existing one).
 2. `.github/workflows/release.yml` then, in parallel:
    - runs [GoReleaser](https://goreleaser.com/) (configured in
@@ -373,7 +373,7 @@ GitHub Release with a semantic-versioning tag (`vX.Y.Z`, e.g. `v1.2.0`):
      `checksums.txt`, and uploads everything to the release, and
    - builds a multi-arch (`linux/amd64`, `linux/arm64`, `linux/arm/v7`)
      Docker image and pushes it to both `ghcr.io/skriptfabrik/fileenv` and
-     `skriptfabrik/fileenv` on Docker Hub, tagged `1.2.0`, `1.2`, `1`, and
+     `skriptfabrik/fileenv` on Docker Hub, tagged `2.0.0`, `2.0`, `2`, and
      `latest`.
 
 To catch configuration errors before a release, CI runs `goreleaser check`
