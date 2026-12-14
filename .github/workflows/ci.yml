@@ -54,6 +54,9 @@ jobs:
       - name: Analyze code
         run: go vet ./...
 
+      - name: Test
+        run: go test ./...
+
       - name: Build
         env:
           CGO_ENABLED: "0"

@@ -4,18 +4,21 @@
 [![Release](https://img.shields.io/github/v/release/skriptfabrik/fileenv)](https://github.com/skriptfabrik/fileenv/releases/latest)
 
 A tiny, dependency-free, statically linked binary that resolves Docker/Kubernetes-style
-`*_FILE` secret references into plain environment variables and then `exec`s your
-actual application — designed to run in `scratch` or `distroless` images that have
-no shell.
+`*_FILE` secret references into plain environment variables, builds values such as
+connection strings from `*_TEMPLATE` variables, and then `exec`s your actual
+application — designed to run in `scratch` or `distroless` images that have no
+shell.
 
 ```
 DB_PASSWORD_FILE=/run/secrets/db_password
+DATABASE_URL_TEMPLATE=postgres://app:${DB_PASSWORD:urlencode}@db/app
         │
         ▼
-fileenv reads the file
+fileenv reads the file, then expands the template
         │
         ▼
-DB_PASSWORD=<file contents>  →  exec("myapp", ...)
+DB_PASSWORD=<file contents>
+DATABASE_URL=postgres://app:<encoded file contents>@db/app  →  exec("myapp", ...)
 ```
 
 ## Why
@@ -30,6 +33,13 @@ images intentionally don't have.
 `fileenv` implements the same idea as a single static binary with no runtime
 dependencies, so it also works in minimal, shell-less images.
 
+The same gap shows up one step later: many applications only accept a single
+connection string such as `DATABASE_URL`. A shell entrypoint would just run
+`export DATABASE_URL="postgres://$DB_USER:$DB_PASSWORD@db/app"`. Compose and
+Swarm can't do this for you, because they substitute variables before the
+container starts, while the password only exists after fileenv has read the
+secret file. `*_TEMPLATE` variables close that gap.
+
 ## Features
 
 - Single static binary, no libc dependency (`CGO_ENABLED=0`)
@@ -37,6 +47,9 @@ dependencies, so it also works in minimal, shell-less images.
 - Reads any environment variable ending in `_FILE`, resolves the referenced file,
   sets the same variable name without the suffix, and removes the `_FILE`
   variable
+- Expands any environment variable ending in `_TEMPLATE` (`${NAME}`,
+  defaults, URL encoding), sets the same variable name without the suffix, and
+  removes the `_TEMPLATE` variable — see [Templates](#templates)
 - Replaces itself with the target process via `exec` (not fork) — the target
   process keeps PID 1, so signals like `SIGTERM` from `docker stop` /
   `docker service update` reach it directly, with no zombie-process risk and no
@@ -50,12 +63,16 @@ dependencies, so it also works in minimal, shell-less images.
 2. For every variable `FOO_FILE=/path/to/file`, it reads `/path/to/file`, sets
    `FOO=<contents of the file>` (trailing `\n`/`\r\n` stripped), and removes
    `FOO_FILE`.
-3. It looks up the command given as arguments (via `PATH` if not an absolute path).
-4. It calls `exec()`, replacing itself with that command — the target process
+3. It reads the resulting environment again. For every variable
+   `BAR_TEMPLATE=...`, it expands the placeholders, sets `BAR=<result>`, and
+   removes `BAR_TEMPLATE`.
+4. It looks up the command given as arguments (via `PATH` if not an absolute path).
+5. It calls `exec()`, replacing itself with that command — the target process
    inherits the now-fully-populated environment.
 
-If a file cannot be read, `fileenv` exits with a non-zero status and an error
-message on stderr; it never silently continues with a missing secret.
+If a file cannot be read or a template cannot be expanded, `fileenv` exits with
+a non-zero status and an error message on stderr; it never silently continues
+with a missing secret.
 
 ## Installation
 
@@ -65,7 +82,7 @@ Copy the binary out of the published image into your own multi-stage build —
 this is the pattern used by tools like `secrets-init` or `tini-static`:
 
 ```dockerfile
-FROM ghcr.io/skriptfabrik/fileenv:1 AS fileenv
+FROM ghcr.io/skriptfabrik/fileenv:2 AS fileenv
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=fileenv /usr/local/bin/fileenv /usr/local/bin/fileenv
@@ -82,7 +99,7 @@ Images are published to both:
 
 Available tags: `<major>`, `<major>.<minor>`, `<major>.<minor>.<patch>`, and
 `latest` (tracks the most recent non-prerelease release). Pin to at least the
-major tag (`:1`) in production.
+major tag (`:2`) in production.
 
 ### Prebuilt binaries
 
@@ -107,7 +124,7 @@ tar -xzf fileenv_<version>_linux_amd64.tar.gz
 ### Via `go install`
 
 ```sh
-go install github.com/skriptfabrik/fileenv@latest
+go install github.com/skriptfabrik/fileenv/v2@latest
 ```
 
 ## Usage
@@ -171,22 +188,94 @@ volumeMounts:
     readOnly: true
 ```
 
+## Templates
+
+Variables ending in `_TEMPLATE` are expanded after all `_FILE` variables have
+been resolved, so templates can use secrets read from files:
+
+```yaml
+services:
+  app:
+    image: myapp
+    entrypoint: ["fileenv", "--"]
+    command: ["node", "server.js"]
+    secrets:
+      - db_password
+    environment:
+      DB_USER: app
+      DB_PASSWORD_FILE: /run/secrets/db_password
+      DATABASE_URL_TEMPLATE: postgres://$${DB_USER}:$${DB_PASSWORD:urlencode}@db:5432/app
+```
+
+The application sees `DATABASE_URL=postgres://app:<encoded password>@db:5432/app`
+and neither `DATABASE_URL_TEMPLATE` nor `DB_PASSWORD_FILE`.
+
+> In Compose files, write `$${...}` so that Compose passes `${...}` through to
+> the container instead of substituting it itself. Kubernetes manifests and
+> Dockerfile `ENV` instructions with single quotes need no escaping.
+
+### Syntax
+
+| Syntax                       | Result                                                          |
+| ---------------------------- | --------------------------------------------------------------- |
+| `${NAME}`                    | Value of `NAME`. Error if `NAME` is unset.                      |
+| `${NAME:-default}`           | Value of `NAME`, or `default` if `NAME` is unset **or empty**.  |
+| `${NAME:-}`                  | Value of `NAME`, or an empty string.                            |
+| `${NAME:urlencode}`          | Value of `NAME`, percent-encoded.                               |
+| `${NAME:urlencode:-default}` | Same with a default; the default is encoded as well.            |
+| `$$`                         | A literal `$`.                                                  |
+
+- `NAME` must match `[A-Za-z_][A-Za-z0-9_]*`.
+- The default is literal text up to the first `}`; it can't contain `}` and is
+  not expanded any further.
+- `:urlencode` percent-encodes everything except the unreserved characters
+  `A-Z a-z 0-9 - . _ ~` (RFC 3986), and a space becomes `%20`. The result is
+  safe in every part of a URL, including user name and password.
+- The following are errors: an unset variable without a default, a `$` that is
+  not followed by `{` or `$` (e.g. shell-style `$NAME`), an unclosed `${`, an
+  invalid name, and an unknown modifier.
+
+There is deliberately nothing beyond this — no conditionals, loops or nested
+expansion. If you need more, tools like `envsubst` or `gomplate` are a better
+fit.
+
+### Evaluation order
+
+1. All `_FILE` variables are resolved.
+2. All `_TEMPLATE` variables are expanded against the **same** snapshot of the
+   environment taken after step 1.
+
+Templates therefore see values read from files, but never the results of
+other templates. A template can itself come from a file:
+`DATABASE_URL_TEMPLATE_FILE=/run/secrets/db_url` is resolved to
+`DATABASE_URL_TEMPLATE` in step 1 and expanded in step 2.
+
 ## Configuration
 
 fileenv itself is configured via a small number of `FILEENV_*` environment
-variables. These are never treated as `_FILE` candidates themselves, and are
-left in the environment when the target process is exec'd.
+variables. These are never treated as candidates themselves, and are left in
+the environment when the target process is exec'd.
 
-| Variable          | Purpose                                                                    |
-| ----------------- | -------------------------------------------------------------------------- |
-| `FILEENV_SUFFIX`  | Suffix to look for instead of the default `_FILE` (e.g. `__FILE`).         |
-| `FILEENV_EXCLUDE` | Comma-separated list of variable names to skip.                            |
-| `FILEENV_INCLUDE` | Comma-separated list of variable names to resolve; all others are skipped. |
+| Variable                  | Purpose                                                                    |
+| ------------------------- | -------------------------------------------------------------------------- |
+| `FILEENV_FILE_SUFFIX`     | Suffix for file references instead of the default `_FILE` (e.g. `__FILE`). |
+| `FILEENV_TEMPLATE_SUFFIX` | Suffix for templates instead of the default `_TEMPLATE`.                   |
+| `FILEENV_EXCLUDE`         | Comma-separated list of variable names to skip.                            |
+| `FILEENV_INCLUDE`         | Comma-separated list of variable names to process; all others are skipped. |
+
+Neither suffix may be empty, and they must not end with one another (e.g.
+`_FILE` and `_TEMPLATE_FILE`), because a variable ending in both would be
+ambiguous. fileenv exits with an error otherwise.
+
+`FILEENV_EXCLUDE` and `FILEENV_INCLUDE` apply to both file references and
+templates. Use the full variable name including the suffix, e.g.
+`FILEENV_INCLUDE=DB_PASSWORD_FILE,DATABASE_URL_TEMPLATE`. Note that
+`FILEENV_INCLUDE` is an allowlist: templates that are not listed are skipped.
 
 `FILEENV_EXCLUDE` and `FILEENV_INCLUDE` are mutually exclusive — setting both
 makes fileenv exit with an error before resolving anything. If neither is
-set, fileenv resolves every variable ending in the configured suffix, as
-before.
+set, fileenv processes every variable ending in one of the configured
+suffixes.
 
 This is useful when a base image already sets an unrelated `_FILE`-suffixed
 variable that isn't a secret reference — for example `SSL_CERT_FILE`, the
@@ -201,16 +290,32 @@ ENV FILEENV_EXCLUDE=SSL_CERT_FILE
 
 ## Behavior details / edge cases
 
-- The suffix is `_FILE` by default; override it with `FILEENV_SUFFIX` (see
+- The suffixes are `_FILE` and `_TEMPLATE` by default; override them with
+  `FILEENV_FILE_SUFFIX` and `FILEENV_TEMPLATE_SUFFIX` (see
   [Configuration](#configuration)).
-- If both `FOO` and `FOO_FILE` are set, `FOO_FILE` wins and overwrites `FOO`.
+- If both `FOO` and `FOO_FILE` (or `FOO_TEMPLATE`) are set, the suffixed
+  variable wins and overwrites `FOO`. A template can still reference the
+  original value via `${FOO}`.
 - The original suffixed variable (e.g. `FOO_FILE`) is removed from the
   environment once resolved — the target process only ever sees the resolved
-  `FOO`, not the file path.
-- Empty variable names (i.e. a variable literally named `_FILE`) are ignored.
+  `FOO`, not the file path or the template.
+- Empty variable names (i.e. a variable literally named `_FILE` or
+  `_TEMPLATE`) are ignored.
 - File contents are used as-is except for a trimmed trailing `\r\n`/`\n` — no
-  further parsing, quoting, or templating is applied.
-- `fileenv` never logs variable names or values.
+  further parsing or quoting is applied, and they are only expanded as a
+  template if the variable is named `*_TEMPLATE_FILE`.
+- `fileenv` never logs values. Error messages name the affected variables, but
+  never include file contents, template contents or defaults.
+
+## Migrating from v1
+
+- `FILEENV_SUFFIX` was renamed to `FILEENV_FILE_SUFFIX`. If `FILEENV_SUFFIX`
+  is still set, fileenv exits with an error instead of silently ignoring it.
+- Variables ending in `_TEMPLATE` are now expanded and removed. If your
+  environment already contains such a variable that is not meant for fileenv,
+  add it to `FILEENV_EXCLUDE` or choose a different `FILEENV_TEMPLATE_SUFFIX`.
+- The Go module path is now `github.com/skriptfabrik/fileenv/v2`, and Docker
+  images are tagged `:2`.
 
 ## Security considerations
 
@@ -230,6 +335,7 @@ git clone https://github.com/skriptfabrik/fileenv.git
 cd fileenv
 go build -o fileenv .
 go vet ./...
+go test ./...
 ./fileenv --version
 ```
 
@@ -244,11 +350,12 @@ docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 -t fileenv:d
 ```
 .
 ├── main.go                      # the entire implementation
+├── main_test.go                 # unit tests
 ├── go.mod
 ├── Dockerfile                   # multi-arch, distroless runtime
 ├── .goreleaser.yml              # GoReleaser config (binaries, archives, checksums)
 └── .github/workflows/
-    ├── ci.yml                   # checks, build, Docker build & GoReleaser snapshot on push/PR
+    ├── ci.yml                   # checks, tests, build, Docker build & GoReleaser snapshot on push/PR
     └── release.yml              # GoReleaser + Docker images on GitHub Release
 ```
 
