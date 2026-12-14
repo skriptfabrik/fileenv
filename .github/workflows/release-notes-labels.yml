@@ -12,6 +12,9 @@ name: Release Notes Labels
 # also fixes its labels. Other labels (e.g. "dependencies" from Renovate) are
 # never touched.
 #
+# Merged pull requests are labeled too ("closed"), so a pull request that was
+# opened before this workflow reached the default branch still gets its labels.
+#
 # pull_request_target is used so that pull requests from forks can be labeled
 # too. This is safe because the job never checks out or runs code from the
 # pull request; title and body are only read via environment variables.
@@ -22,6 +25,7 @@ on:
       - opened
       - edited
       - reopened
+      - closed
 
 permissions: {}
 
@@ -32,6 +36,7 @@ concurrency:
 jobs:
   label:
     name: Label from title
+    if: github.event.action != 'closed' || github.event.pull_request.merged
     runs-on: ubuntu-latest
 
     permissions:
