@@ -304,8 +304,10 @@ ENV FILEENV_EXCLUDE=SSL_CERT_FILE
 - File contents are used as-is except for a trimmed trailing `\r\n`/`\n` — no
   further parsing or quoting is applied, and they are only expanded as a
   template if the variable is named `*_TEMPLATE_FILE`.
-- `fileenv` never logs values. Error messages name the affected variables, but
-  never include file contents, template contents or defaults.
+- `fileenv` never logs secrets: file contents, template contents, defaults and
+  expanded values never appear in its output. Error messages name the affected
+  variables and may include file paths and configured suffixes, which are not
+  secret.
 
 ## Migrating from v1
 
