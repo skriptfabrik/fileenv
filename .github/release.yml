@@ -1,0 +1,21 @@
+# Categories for automatically generated release notes.
+# Each pull request is listed in the first category whose labels match.
+# Labels for feat/fix/docs and breaking changes are set from the pull request
+# title by .github/workflows/release-notes-labels.yml; Renovate sets "dependencies".
+changelog:
+  categories:
+    - title: Breaking Changes
+      labels:
+        - breaking change
+    - title: Features
+      labels:
+        - enhancement
+    - title: Bug Fixes
+      labels:
+        - bug
+    - title: Dependencies
+      labels:
+        - dependencies
+    - title: Other Changes
+      labels:
+        - "*"

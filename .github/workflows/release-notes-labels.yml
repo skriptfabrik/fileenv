@@ -1,0 +1,73 @@
+name: Release Notes Labels
+
+# Sets the labels that group pull requests in the release notes
+# (see .github/release.yml) from the Conventional Commits prefix of the title:
+#
+#   type!: ... / type(scope)!: ...  or "BREAKING CHANGE:" in the body -> breaking change
+#   feat: ...                                                         -> enhancement
+#   fix: ...                                                          -> bug
+#   docs: ...                                                         -> documentation
+#
+# The labels above are kept in sync with the title, so renaming a pull request
+# also fixes its labels. Other labels (e.g. "dependencies" from Renovate) are
+# never touched.
+#
+# pull_request_target is used so that pull requests from forks can be labeled
+# too. This is safe because the job never checks out or runs code from the
+# pull request; title and body are only read via environment variables.
+
+on:
+  pull_request_target:
+    types:
+      - opened
+      - edited
+      - reopened
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    name: Label from title
+    runs-on: ubuntu-latest
+
+    permissions:
+      pull-requests: write
+
+    steps:
+      - name: Sync labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          type="$(printf '%s' "$PR_TITLE" | sed -nE 's/^([a-z]+)(\([^)]*\))?!?: .*/\1/p')"
+
+          declare -A want=()
+          if printf '%s' "$PR_TITLE" | grep -qE '^[a-z]+(\([^)]*\))?!: ' \
+            || printf '%s\n' "$PR_BODY" | grep -qE '^BREAKING[ -]CHANGE: '; then
+            want["breaking change"]=1
+          fi
+          case "$type" in
+            feat) want[enhancement]=1 ;;
+            fix) want[bug]=1 ;;
+            docs) want[documentation]=1 ;;
+          esac
+
+          add=()
+          remove=()
+          for label in "breaking change" enhancement bug documentation; do
+            if [[ -v want["$label"] ]]; then
+              add+=(--add-label "$label")
+            else
+              remove+=(--remove-label "$label")
+            fi
+          done
+
+          echo "type: ${type:-<none>}"
+          gh pr edit "$PR_NUMBER" "${add[@]}" "${remove[@]}"
