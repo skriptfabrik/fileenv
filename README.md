@@ -1,5 +1,8 @@
 # fileenv
 
+[![CI](https://github.com/skriptfabrik/fileenv/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/skriptfabrik/fileenv/actions/workflows/ci.yml?query=branch%3Amain)
+[![Release](https://img.shields.io/github/v/release/skriptfabrik/fileenv)](https://github.com/skriptfabrik/fileenv/releases/latest)
+
 A tiny, dependency-free, statically linked binary that resolves Docker/Kubernetes-style
 `*_FILE` secret references into plain environment variables and then `exec`s your
 actual application — designed to run in `scratch` or `distroless` images that have
