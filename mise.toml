@@ -1,3 +1,39 @@
 [tools]
+dprint = "0.67.1"
 gh = "2.107.0"
 go = "{{ exec(command=`awk '/^go / {print $2}' go.mod`) }}"
+
+# Tasks without ":" only run other tasks; tasks with ":" run one tool and are
+# named after the task that runs them.
+
+[tasks.fmt]
+description = "Format all files"
+depends = ["fmt:dprint", "fmt:go"]
+
+[tasks."fmt:dprint"]
+description = "Format Markdown, YAML, JSON and TOML files with dprint"
+run = "dprint fmt"
+
+[tasks."fmt:go"]
+description = "Format the Go files with gofmt"
+run = "gofmt -w ."
+
+[tasks.lint]
+description = "Run all static analysis"
+depends = ["lint:dprint", "lint:go"]
+
+[tasks."lint:dprint"]
+description = "Check the formatting of Markdown, YAML, JSON and TOML files with dprint"
+run = "dprint check"
+
+[tasks."lint:go"]
+description = "Check the formatting of the Go files with gofmt and run go vet"
+run = """
+files="$(gofmt -l .)"
+if [ -n "$files" ]; then
+  echo "Not gofmt-formatted:"
+  echo "$files"
+  exit 1
+fi
+go vet ./...
+"""

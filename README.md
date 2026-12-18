@@ -106,13 +106,13 @@ major tag (`:2`) in production.
 Every [release](https://github.com/skriptfabrik/fileenv/releases) includes
 prebuilt binaries for the most common platforms, plus a `checksums.txt`:
 
-| OS      | Architecture      | Archive                                  |
-| ------- | ----------------- | ---------------------------------------- |
-| Linux   | amd64              | `fileenv_<version>_linux_amd64.tar.gz`  |
-| Linux   | arm64              | `fileenv_<version>_linux_arm64.tar.gz`  |
-| Linux   | armv7              | `fileenv_<version>_linux_armv7.tar.gz`  |
-| macOS   | amd64              | `fileenv_<version>_darwin_amd64.tar.gz` |
-| macOS   | arm64 (Apple Sil.) | `fileenv_<version>_darwin_arm64.tar.gz` |
+| OS    | Architecture       | Archive                                 |
+| ----- | ------------------ | --------------------------------------- |
+| Linux | amd64              | `fileenv_<version>_linux_amd64.tar.gz`  |
+| Linux | arm64              | `fileenv_<version>_linux_arm64.tar.gz`  |
+| Linux | armv7              | `fileenv_<version>_linux_armv7.tar.gz`  |
+| macOS | amd64              | `fileenv_<version>_darwin_amd64.tar.gz` |
+| macOS | arm64 (Apple Sil.) | `fileenv_<version>_darwin_arm64.tar.gz` |
 
 ```sh
 curl -LO https://github.com/skriptfabrik/fileenv/releases/latest/download/fileenv_<version>_linux_amd64.tar.gz
@@ -216,14 +216,14 @@ and neither `DATABASE_URL_TEMPLATE` nor `DB_PASSWORD_FILE`.
 
 ### Syntax
 
-| Syntax                       | Result                                                          |
-| ---------------------------- | --------------------------------------------------------------- |
-| `${NAME}`                    | Value of `NAME`. Error if `NAME` is unset.                      |
-| `${NAME:-default}`           | Value of `NAME`, or `default` if `NAME` is unset **or empty**.  |
-| `${NAME:-}`                  | Value of `NAME`, or an empty string.                            |
-| `${NAME:urlencode}`          | Value of `NAME`, percent-encoded.                               |
-| `${NAME:urlencode:-default}` | Same with a default; the default is encoded as well.            |
-| `$$`                         | A literal `$`.                                                  |
+| Syntax                       | Result                                                         |
+| ---------------------------- | -------------------------------------------------------------- |
+| `${NAME}`                    | Value of `NAME`. Error if `NAME` is unset.                     |
+| `${NAME:-default}`           | Value of `NAME`, or `default` if `NAME` is unset **or empty**. |
+| `${NAME:-}`                  | Value of `NAME`, or an empty string.                           |
+| `${NAME:urlencode}`          | Value of `NAME`, percent-encoded.                              |
+| `${NAME:urlencode:-default}` | Same with a default; the default is encoded as well.           |
+| `$$`                         | A literal `$`.                                                 |
 
 - `NAME` must match `[A-Za-z_][A-Za-z0-9_]*`.
 - The default is literal text up to the first `}`; it can't contain `}` and is
@@ -391,9 +391,9 @@ goreleaser release --snapshot --clean
 Required repository secrets for the Docker Hub push (GHCR authenticates with
 the built-in `GITHUB_TOKEN`, no extra secret needed):
 
-| Secret               | Description                                   |
-| -------------------- | ---------------------------------------------- |
-| `DOCKERHUB_USERNAME` | Docker Hub username or org                     |
+| Secret               | Description                                                              |
+| -------------------- | ------------------------------------------------------------------------ |
+| `DOCKERHUB_USERNAME` | Docker Hub username or org                                               |
 | `DOCKERHUB_TOKEN`    | Docker Hub access token (Account Settings → Security → New Access Token) |
 
 ## Contributing

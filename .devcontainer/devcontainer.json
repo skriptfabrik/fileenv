@@ -18,6 +18,7 @@
     "vscode": {
       "extensions": [
         "anthropic.claude-code",
+        "dprint.dprint",
         "editorconfig.editorconfig",
         "github.copilot",
         "github.vscode-github-actions",
@@ -28,6 +29,11 @@
     }
   },
   "mounts": [
+    {
+      "source": "vscode-cache-dprint",
+      "target": "/home/vscode/.cache/dprint",
+      "type": "volume"
+    },
     {
       "source": "vscode-cache-mise",
       "target": "/home/vscode/.cache/mise",
