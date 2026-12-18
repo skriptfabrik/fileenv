@@ -27,6 +27,13 @@
         "//\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*\"version\":\\s*\"(?<currentValue>[^\"]+)\""
       ],
       "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "dprint plugins pinned as npm package references",
+      "managerFilePatterns": ["/^dprint\\.json$/"],
+      "matchStrings": ["\"npm:(?<depName>[^\"]+)@(?<currentValue>[^\"@]+)\""],
+      "datasourceTemplate": "npm"
     }
   ],
   "hostRules": [
@@ -53,6 +60,13 @@
       "matchFileNames": [".devcontainer/devcontainer.json"],
       "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/",
       "addLabels": ["devcontainer"],
+      "schedule": ["* * * * 0"]
+    },
+    {
+      "description": "dprint plugins are updated on Sundays",
+      "matchManagers": ["custom.regex"],
+      "matchFileNames": ["dprint.json"],
+      "addLabels": ["dprint"],
       "schedule": ["* * * * 0"]
     },
     {
