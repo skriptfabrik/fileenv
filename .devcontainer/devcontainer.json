@@ -25,7 +25,27 @@
         "github.vscode-pull-request-github",
         "hverlin.mise-vscode",
         "tamasfe.even-better-toml"
-      ]
+      ],
+      "settings": {
+        "[json]": {
+          "editor.defaultFormatter": "dprint.dprint"
+        },
+        "[jsonc]": {
+          "editor.defaultFormatter": "dprint.dprint"
+        },
+        "[markdown]": {
+          "editor.defaultFormatter": "dprint.dprint"
+        },
+        "[toml]": {
+          "editor.defaultFormatter": "dprint.dprint"
+        },
+        "[yaml]": {
+          "editor.defaultFormatter": "dprint.dprint"
+        },
+        "json.schemaDownload.trustedDomains": {
+          "https://dprint.dev/": true
+        }
+      }
     }
   },
   "mounts": [
