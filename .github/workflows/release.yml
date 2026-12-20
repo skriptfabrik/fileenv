@@ -87,4 +87,4 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         with:
           args: release --clean
-          version: v2.20.3
+          version: v2.20.6
