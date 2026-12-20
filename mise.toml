@@ -1,6 +1,6 @@
 [tools]
 dprint = "0.67.1"
-gh = "2.107.0"
+gh = "2.108.0"
 go = "{{ exec(command=`awk '/^go / {print $2}' go.mod`) }}"
 
 # Tasks without ":" only run other tasks; tasks with ":" run one tool and are
