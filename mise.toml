@@ -1,5 +1,5 @@
 [tools]
-dprint = "0.67.1"
+dprint = "0.67.2"
 gh = "2.107.0"
 go = "{{ exec(command=`awk '/^go / {print $2}' go.mod`) }}"
 
